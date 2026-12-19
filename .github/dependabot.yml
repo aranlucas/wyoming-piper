@@ -20,3 +20,5 @@ updates:
     directory: "/"
     patterns: ["*"]
     multi-ecosystem-group: "all-updates"
+
+# All Dependabot updates are grouped into one PR per weekly run.
