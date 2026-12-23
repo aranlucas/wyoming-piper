@@ -3,9 +3,15 @@ FROM rust:trixie AS builder
 WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
+ARG RUN_TESTS=false
+# Rebuild the local crate even when copied sources predate cached artifacts.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,id=piper-target,target=/build/target \
-    cargo build --release --locked && cp target/release/wyoming-piper /server
+    set -eu; \
+    cargo clean --release --locked -p wyoming-piper; \
+    cargo build --release --locked; \
+    if [ "$RUN_TESTS" = true ]; then cargo test --release --frozen; fi; \
+    cp target/release/wyoming-piper /server
 
 FROM debian:trixie-slim AS libs
 RUN apt-get update && apt-get install -y --no-install-recommends libespeak-ng1 libstdc++6 && rm -rf /var/lib/apt/lists/*
