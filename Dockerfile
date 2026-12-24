@@ -4,9 +4,10 @@ WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 ARG RUN_TESTS=false
+# Builds take turns: a second one would replace this one's binary before the copy.
 # Rebuild the local crate even when copied sources predate cached artifacts.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=piper-target,target=/build/target \
+    --mount=type=cache,id=piper-target,sharing=locked,target=/build/target \
     set -eu; \
     cargo clean --release --locked -p wyoming-piper; \
     cargo build --release --locked; \

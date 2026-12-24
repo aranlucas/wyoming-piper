@@ -10,6 +10,13 @@ use unicode_normalization::UnicodeNormalization;
 
 pub const MODEL: &str = "/data/en_US-lessac-high.onnx";
 
+pub fn check_files(model: &str) -> Result<()> {
+    for path in [model.to_owned(), format!("{model}.json")] {
+        fs::File::open(&path).with_context(|| format!("cannot open {path}"))?;
+    }
+    Ok(())
+}
+
 pub struct Voice {
     espeak: Library,
     config: Value,
@@ -138,4 +145,20 @@ pub fn load() -> Result<Session> {
         .with_execution_providers([ep::CPU::default().with_arena_allocator(false).build()])
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     Ok(builder.commit_from_file(MODEL)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_files;
+
+    #[test]
+    fn missing_files_are_named() {
+        let error = check_files("/nonexistent/voice.onnx").unwrap_err();
+        assert_eq!(error.to_string(), "cannot open /nonexistent/voice.onnx");
+
+        // A model without its config: this test binary, which has no .json.
+        let model = std::env::current_exe().unwrap().display().to_string();
+        let error = check_files(&model).unwrap_err();
+        assert_eq!(error.to_string(), format!("cannot open {model}.json"));
+    }
 }
