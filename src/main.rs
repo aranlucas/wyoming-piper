@@ -13,7 +13,7 @@ use std::{
     time::Duration,
 };
 
-const VOICE: &str = "en_US-lessac-high";
+const VOICE: &str = "en_US-lessac-medium";
 struct Request {
     text: String,
     reply: SyncSender<Result<Vec<u8>>>,
@@ -27,7 +27,7 @@ fn main() -> Result<()> {
         return worker::run();
     }
     let seconds = std::env::var("PIPER_IDLE_SECONDS")
-        .unwrap_or_else(|_| "300".into())
+        .unwrap_or_else(|_| "3600".into())
         .parse()?;
     ensure!(seconds > 0, "idle interval must be positive");
     std::fs::File::open(voice::MODEL)?;

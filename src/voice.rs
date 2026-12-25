@@ -8,7 +8,7 @@ use std::{
 };
 use unicode_normalization::UnicodeNormalization;
 
-pub const MODEL: &str = "/data/en_US-lessac-high.onnx";
+pub const MODEL: &str = "/data/en_US-lessac-medium.onnx";
 
 pub struct Voice {
     espeak: Library,
@@ -22,7 +22,7 @@ impl Voice {
             config["audio"]["sample_rate"] == 22050
                 && config["espeak"]["voice"] == "en-us"
                 && config["num_speakers"] == 1,
-            "expected Lessac High"
+            "expected Lessac Medium"
         );
         fs::File::open(MODEL)?;
         // Only the synthesis worker accesses eSpeak's process-global state.

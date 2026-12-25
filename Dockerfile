@@ -17,7 +17,7 @@ FROM debian:trixie-slim AS libs
 RUN apt-get update && apt-get install -y --no-install-recommends libespeak-ng1 libstdc++6 && rm -rf /var/lib/apt/lists/*
 COPY --from=onnx /usr/src/.venv/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.so.1.32.0 /libonnxruntime.so
 COPY --from=builder /server /server
-# Only English text and the mounted Lessac High model are supported.
+# Only English text and the mounted Lessac Medium model are supported.
 RUN set -eu; mkdir /runtime; \
     cp /server /libonnxruntime.so /runtime/; \
     espeak=$(echo /usr/lib/*/libespeak-ng.so.1); \
