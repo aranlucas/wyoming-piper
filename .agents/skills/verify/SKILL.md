@@ -14,7 +14,7 @@ Needs Docker on arm64, Python 3 and `curl`. No secrets. Run everything in one zs
 Docker picks a free loopback port, and every container and image name is private to this run, so two runs can share a machine. After Docker's address is read, the run uses an empty home and Docker config folder, so it does not read a registry login.
 
 ```sh
-EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; RUN=$(mktemp -d); mkdir "$RUN/data" "$RUN/docker" "$RUN/home"; REAL_HOME=$HOME
+EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; RUN=$(mktemp -d) && : > "$RUN/.verify-run" || RUN=; mkdir "$RUN/data" "$RUN/docker" "$RUN/home"; REAL_HOME=$HOME
 TAG=wyoming-piper:verify-$(basename "$RUN"); echo "RUN='$RUN' EVIDENCE='$EVIDENCE'"
 sources() { (git ls-files -co --exclude-standard src; echo Cargo.toml; echo Cargo.lock; echo Dockerfile; echo .dockerignore) | sort | while read -r f; do shasum -a 256 "$f"; done | shasum -a 256 | cut -d' ' -f1; }
 cid() { cat "$RUN/$1.cid"; }
@@ -78,7 +78,7 @@ if [ -d "${RUN:-}" ]; then
   docker rmi "$TAG" > /dev/null
   LEFT=$(docker images -q "$TAG" 2>&1; docker ps -aq --filter "label=verify.run=$RUN" 2>&1)
   unset DOCKER_HOST DOCKER_CONFIG; HOME=${REAL_HOME:-$HOME}
-  if [ -z "$LEFT" ]; then rm -rf "$RUN"; else echo "FAIL: left behind: $LEFT"; fi
+  if [ -z "$LEFT" ]; then [ -f "${RUN:?}/.verify-run" ] && rm -rf "$RUN"; else echo "FAIL: left behind: $LEFT"; fi
   ls -d "$EVIDENCE"
 else echo "FAIL: paste the RUN= line from Launch first"; fi
 ```
