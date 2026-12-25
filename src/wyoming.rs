@@ -13,7 +13,7 @@ fn info() -> Value {
     json!({"tts":[{"name":"piper","installed":true,"attribution":attribution,
         "description":"Local Piper speech","version":env!("CARGO_PKG_VERSION"),
         "supports_synthesize_streaming":true,
-        "voices":[{"name":VOICE,"description":"lessac (high)","installed":true,
+        "voices":[{"name":VOICE,"description":"lessac (medium)","installed":true,
         "languages":["en_US"],"attribution":attribution}]}]})
 }
 
