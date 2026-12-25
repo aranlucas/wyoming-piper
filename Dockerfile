@@ -4,9 +4,10 @@ WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 ARG RUN_TESTS=false
+# Builds take turns: a second one would replace this one's binary before the copy.
 # Rebuild the local crate even when copied sources predate cached artifacts.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=piper-target,target=/build/target \
+    --mount=type=cache,id=piper-target,sharing=locked,target=/build/target \
     set -eu; \
     cargo clean --release --locked -p wyoming-piper; \
     cargo build --release --locked; \
@@ -17,7 +18,7 @@ FROM debian:trixie-slim AS libs
 RUN apt-get update && apt-get install -y --no-install-recommends libespeak-ng1 libstdc++6 && rm -rf /var/lib/apt/lists/*
 COPY --from=onnx /usr/src/.venv/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.so.1.32.0 /libonnxruntime.so
 COPY --from=builder /server /server
-# Only English text and the mounted Lessac High model are supported.
+# Only English text and the mounted Lessac Medium model are supported.
 RUN set -eu; mkdir /runtime; \
     cp /server /libonnxruntime.so /runtime/; \
     espeak=$(echo /usr/lib/*/libespeak-ng.so.1); \

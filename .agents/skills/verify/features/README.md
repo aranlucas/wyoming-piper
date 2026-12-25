@@ -11,7 +11,7 @@ Run Launch and Doctor from [SKILL.md](../SKILL.md) in the same shell, and see `d
 
 ## Helpers
 
-Run this once, in the same shell. `say <wav name> <event>...` talks to the main server and saves the audio in `$EVIDENCE`.
+Run this once, in the same shell. `speak <wav name> <event>...` talks to the main server and saves the audio in `$EVIDENCE`.
 
 ```sh
 cat > "$RUN/say.py" <<'PY'
@@ -32,8 +32,9 @@ with wave.open(sys.argv[2], "wb") as w:
     w.setparams((1, 2, 22050, 0, "NONE", ""))
     w.writeframes(pcm)
 PY
-port() { docker port "$(id main)" 10200/tcp | cut -d: -f2; }
-say() { [ "$READY" = yes ] || { echo "run doctor first" >&2; return 1; }; name=$1; shift; python3 "$RUN/say.py" "$(port)" "$EVIDENCE/$name.wav" "$@"; }
+ready() { [ "$READY" = yes ] || { echo "run doctor first" >&2; return 1; }; }
+port() { docker port "$(cid main)" 10200/tcp | cut -d: -f2; }
+speak() { ready || return 1; name=$1; shift; python3 "$RUN/say.py" "$(port)" "$EVIDENCE/$name.wav" "$@"; }
 ```
 
 ## Proof rules
