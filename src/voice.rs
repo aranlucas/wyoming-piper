@@ -22,6 +22,22 @@ pub struct Voice {
     config: Value,
 }
 
+fn clause_mark(term: c_int) -> Option<char> {
+    // In eSpeak NG's translate.h, a colon shares the full-stop intonation.
+    // Its clause type and 30-unit pause distinguish it from a sentence end.
+    const CLAUSE_COLON: c_int = 0x40000 | 30;
+    match term & 0xf7fff {
+        CLAUSE_COLON => Some(':'),
+        _ => match (term >> 12) & 7 {
+            0 => Some('.'),
+            1 => Some(','),
+            2 => Some('?'),
+            3 => Some('!'),
+            _ => None,
+        },
+    }
+}
+
 impl Voice {
     pub fn new() -> Result<Self> {
         let config: Value = serde_json::from_slice(&fs::read(format!("{MODEL}.json"))?)?;
@@ -31,7 +47,6 @@ impl Voice {
                 && config["num_speakers"] == 1,
             "expected Lessac Medium"
         );
-        fs::File::open(MODEL)?;
         // Only the synthesis worker accesses eSpeak's process-global state.
         let espeak = unsafe {
             let lib = Library::new("libespeak-ng.so.1")?;
@@ -85,15 +100,7 @@ impl Voice {
                         _ => {}
                     }
                 }
-                // eSpeak encodes clause intonation in bits 12..15.
-                if let Some(mark) = match (term >> 12) & 15 {
-                    0 => Some('.'),
-                    1 => Some(','),
-                    2 => Some('?'),
-                    3 => Some('!'),
-                    4 => Some(':'),
-                    _ => None,
-                } {
+                if let Some(mark) = clause_mark(term) {
                     phones.push(mark);
                 }
             }
@@ -145,6 +152,14 @@ pub fn load() -> Result<Session> {
         .with_execution_providers([ep::CPU::default().with_arena_allocator(false).build()])
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     Ok(builder.commit_from_file(MODEL)?)
+}
+
+#[test]
+fn colon_keeps_its_pause_without_marking_voice_changes() {
+    assert_eq!(clause_mark(0x4001e), Some(':'));
+    assert_eq!(clause_mark(0x90028), Some('.'));
+    assert_eq!(clause_mark(0x4101e), Some(','));
+    assert_eq!(clause_mark(0x24000), None);
 }
 
 #[cfg(test)]
