@@ -1,6 +1,8 @@
-# wyoming-piper
+# Wyoming Piper
 
-Rust Wyoming TTS server for local Piper speech (`en_US-lessac-medium`), used as the fallback/alternate voice in Home Assistant.
+Run a local text-to-speech service for Home Assistant. This Rust server speaks the Wyoming protocol and uses the `en_US-lessac-medium` Piper voice as a fallback.
+
+![An open book sends a wave of sound through a green speaker.](docs/images/cover.jpg)
 
 ## Runtime
 
