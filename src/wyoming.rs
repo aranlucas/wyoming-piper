@@ -70,11 +70,11 @@ fn check_voice(data: &Value) -> Result<()> {
 // Wait for whitespace after a sentence boundary, including across text chunks.
 // Bound long unpunctuated passages to keep inference memory predictable.
 fn boundary(text: &str, finish: bool) -> Option<usize> {
-    let mut prev = ' ';
+    let mut sentence_end = false;
     let mut space = None;
     for (i, ch) in text.char_indices() {
         if ch.is_whitespace() {
-            if matches!(prev, '.' | '!' | '?' | '。') || ch == '\n' {
+            if sentence_end || ch == '\n' {
                 return Some(i + ch.len_utf8());
             }
             space = Some(i + ch.len_utf8());
@@ -82,7 +82,12 @@ fn boundary(text: &str, finish: bool) -> Option<usize> {
         if i >= 320 {
             return Some(space.unwrap_or(i));
         }
-        prev = ch;
+        sentence_end = match ch {
+            '.' | '!' | '?' | '。' => true,
+            // Keep trailing quotes and brackets with the preceding punctuation.
+            '"' | '\'' | '”' | '’' | '»' | ')' | ']' | '}' => sentence_end,
+            _ => false,
+        };
     }
     (finish && !text.is_empty()).then_some(text.len())
 }
@@ -192,6 +197,20 @@ mod tests {
             read(&mut b"{\"type\":\"synthesize\",\"data_length\":999999999}\n".as_slice()).is_err()
         );
         assert!(check_voice(&json!({"voice":{"name":"missing"}})).is_err());
+    }
+
+    #[test]
+    fn streaming_keeps_closing_marks_with_the_sentence() {
+        for sentence in [r#"She said "Go.""#, "(Ready?)", "He said (“Go!”)"] {
+            // Punctuation, closing marks and whitespace can arrive separately.
+            assert_eq!(boundary(sentence, false), None);
+            let text = format!("{sentence}\u{2003}Next.");
+            let end = boundary(&text, false).unwrap();
+            assert_eq!(text[..end].trim_end(), sentence);
+            assert_eq!(&text[end..], "Next.");
+        }
+        assert_eq!(boundary("The “price” is (1.25) today", false), None);
+        assert_eq!(boundary("Really?”she asked", false), None);
     }
 
     #[test]
