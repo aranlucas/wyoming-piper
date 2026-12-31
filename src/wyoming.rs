@@ -92,13 +92,16 @@ fn boundary(text: &str, finish: bool) -> Option<usize> {
     (finish && !text.is_empty()).then_some(text.len())
 }
 
+fn format() -> Value {
+    json!({"rate":22050,"width":2,"channels":1})
+}
+
 fn speak(
     out: &mut TcpStream,
     tx: &SyncSender<Request>,
     pending: &mut String,
     finish: bool,
 ) -> Result<()> {
-    let format = json!({"rate":22050,"width":2,"channels":1});
     while let Some(end) = boundary(pending, finish) {
         let sentence: String = pending.drain(..end).collect();
         if sentence.trim().is_empty() {
@@ -112,7 +115,7 @@ fn speak(
         .map_err(|_| anyhow::anyhow!("synthesis queue unavailable"))?;
         let audio = rx.recv_timeout(Duration::from_secs(60))??;
         for chunk in audio.chunks(8192) {
-            send(out, "audio-chunk", format.clone(), chunk)?;
+            send(out, "audio-chunk", format(), chunk)?;
         }
     }
     Ok(())
@@ -135,12 +138,7 @@ pub fn serve(mut out: TcpStream, tx: SyncSender<Request>) -> Result<()> {
                     ensure!(!streaming, "already streaming");
                     check_voice(data)?;
                     streaming = kind == "synthesize-start";
-                    send(
-                        &mut out,
-                        "audio-start",
-                        json!({"rate":22050,"width":2,"channels":1}),
-                        &[],
-                    )?;
+                    send(&mut out, "audio-start", format(), &[])?;
                     if !streaming {
                         pending.push_str(data["text"].as_str().context("missing text")?);
                         speak(&mut out, &tx, &mut pending, true)?;

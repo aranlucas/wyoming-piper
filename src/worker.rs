@@ -53,7 +53,7 @@ impl Engine {
         let mut size = [0; 4];
         self.stream.read_exact(&mut size)?;
         let size = u32::from_be_bytes(size) as usize;
-        ensure!((0..=16_000_000).contains(&size), "unexpected audio size");
+        ensure!(size <= 16_000_000, "unexpected audio size");
         let mut audio = vec![0; size];
         self.stream.read_exact(&mut audio)?;
         Ok(audio)
