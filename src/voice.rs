@@ -38,6 +38,25 @@ fn clause_mark(term: c_int) -> Option<char> {
     }
 }
 
+// Numbers and symbols can expand to far more phonemes than their text length.
+// Bound each inference, pausing at a clause end so numbers stay whole.
+fn split_phonemes(mut phones: &str) -> Vec<&str> {
+    const LIMIT: usize = 1000;
+    let mut parts = Vec::new();
+    while let Some((limit, _)) = phones.char_indices().nth(LIMIT) {
+        let head = &phones[..limit];
+        let end = head
+            .rfind(['.', ',', '?', '!', ':'])
+            .or_else(|| head.rfind(' '))
+            .map_or(limit, |i| i + 1);
+        let (part, rest) = phones.split_at(end);
+        parts.push(part);
+        phones = rest;
+    }
+    parts.push(phones);
+    parts
+}
+
 impl Voice {
     pub fn new() -> Result<Self> {
         let config: Value = serde_json::from_slice(&fs::read(format!("{MODEL}.json"))?)?;
@@ -109,7 +128,14 @@ impl Voice {
     }
 
     pub fn synthesize(&self, session: &mut Session, text: &str) -> Result<Vec<u8>> {
-        let phones = self.phonemes(text)?;
+        let mut audio = Vec::new();
+        for phones in split_phonemes(&self.phonemes(text)?) {
+            audio.extend(self.infer(session, phones)?);
+        }
+        Ok(audio)
+    }
+
+    fn infer(&self, session: &mut Session, phones: &str) -> Result<Vec<u8>> {
         let map = &self.config["phoneme_id_map"];
         let mut ids = vec![1, 0]; // Lessac BOS, padding
         for ch in phones.chars() {
@@ -164,7 +190,23 @@ fn colon_keeps_its_pause_without_marking_voice_changes() {
 
 #[cfg(test)]
 mod tests {
-    use super::check_files;
+    use super::{check_files, split_phonemes};
+
+    #[test]
+    fn long_phonemes_split_between_numbers() {
+        assert_eq!(split_phonemes("wˈʌn."), ["wˈʌn."]);
+        for (phones, end) in [
+            ("sˈɛvənti sˈɛvən, ".repeat(200), ','),
+            ("sˈɛvən ".repeat(300), ' '),
+            ("ɛ".repeat(2500), 'ɛ'),
+        ] {
+            let parts = split_phonemes(&phones);
+            assert_eq!(parts.concat(), phones);
+            assert!(parts.iter().all(|part| part.chars().count() <= 1000));
+            let (_, cut) = parts.split_last().unwrap();
+            assert!(!cut.is_empty() && cut.iter().all(|part| part.ends_with(end)));
+        }
+    }
 
     #[test]
     fn missing_files_are_named() {
